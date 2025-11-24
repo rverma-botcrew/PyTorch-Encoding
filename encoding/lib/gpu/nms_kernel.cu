@@ -64,20 +64,20 @@ std::vector<at::Tensor> Non_Max_Suppression_CUDA(
     const at::Tensor& input,
     const at::Tensor& scores,
     double thresh) {
-  AT_ASSERT(input.ndimension() == 3);
-  AT_ASSERT(scores.ndimension() == 2);
-  AT_ASSERT(input.size(0) == scores.size(0));
-  AT_ASSERT(input.size(1) == scores.size(1));
-  AT_ASSERT(input.size(2) == 4);
-  AT_ASSERT(input.is_contiguous());
-  AT_ASSERT(scores.is_contiguous());
-  AT_ASSERT(input.scalar_type() == at::kFloat || input.scalar_type() == at::kDouble);
-  AT_ASSERT(scores.scalar_type() == at::kFloat || scores.scalar_type() == at::kDouble);
+  TORCH_CHECK(input.ndimension() == 3, "input must be 3-dimensional");
+  TORCH_CHECK(scores.ndimension() == 2, "scores must be 2-dimensional");
+  TORCH_CHECK(input.size(0) == scores.size(0), "input and scores must have same batch size");
+  TORCH_CHECK(input.size(1) == scores.size(1), "input and scores must have same number of boxes");
+  TORCH_CHECK(input.size(2) == 4, "input must have 4 coordinates");
+  TORCH_CHECK(input.is_contiguous(), "input must be contiguous");
+  TORCH_CHECK(scores.is_contiguous(), "scores must be contiguous");
+  TORCH_CHECK(input.scalar_type() == at::kFloat || input.scalar_type() == at::kDouble, "input must be float or double");
+  TORCH_CHECK(scores.scalar_type() == at::kFloat || scores.scalar_type() == at::kDouble, "scores must be float or double");
 
   auto num_boxes = input.size(1);
   auto batch_size = input.size(0);
   //auto mask = input.type().toScalarType(at::kByte).tensor({batch_size, num_boxes});
-  auto mask = torch::zeros({batch_size, num_boxes}, input.type().toScalarType(at::kByte));
+  auto mask = torch::zeros({batch_size, num_boxes}, input.options().dtype(at::kByte));
   mask.fill_(1);
   
   //need the indices of the boxes sorted by score.
@@ -91,23 +91,23 @@ std::vector<at::Tensor> Non_Max_Suppression_CUDA(
   dim3 mask_grid(batch_size);
   if(input.scalar_type() == at::kFloat)
   {
-      nms_kernel<<<mask_grid, mask_block, 0, at::cuda::getCurrentCUDAStream()>>>(
+      nms_kernel<<<mask_grid, mask_block, 0, at::cuda::getCurrentCUDAStream().stream()>>>(
                                         mask.data_ptr<unsigned char>(),
                                         input.data_ptr<float>(),
                                         sorted_inds.data_ptr<int64_t>(),
                                         num_boxes,
                                         thresh);
-      AT_ASSERT(cudaGetLastError() == cudaSuccess);
+      TORCH_CHECK(cudaGetLastError() == cudaSuccess, "nms_kernel failed");
   }
   else
   {
-      nms_kernel<<<mask_grid, mask_block, 0, at::cuda::getCurrentCUDAStream()>>>(
+      nms_kernel<<<mask_grid, mask_block, 0, at::cuda::getCurrentCUDAStream().stream()>>>(
                                         mask.data_ptr<unsigned char>(),
                                         input.data_ptr<double>(),
                                         sorted_inds.data_ptr<int64_t>(),
                                         num_boxes,
                                         thresh);
-      AT_ASSERT(cudaGetLastError() == cudaSuccess);
+      TORCH_CHECK(cudaGetLastError() == cudaSuccess, "nms_kernel failed");
   }
 
   //It's not entirely clear what the best thing to return is here. The algorithm will

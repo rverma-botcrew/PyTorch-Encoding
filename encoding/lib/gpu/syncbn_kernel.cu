@@ -271,7 +271,7 @@ at::Tensor BatchNorm_Forward_CUDA(
     float eps) {
   auto output_ = at::zeros_like(input_);
   auto std_ = (exs_ - ex_ * ex_ + eps).sqrt();
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   dim3 blocks(input_.size(1));
   dim3 threads(getNumThreads(input_.size(2)));
   AT_DISPATCH_FLOATING_TYPES(input_.scalar_type(), "BatchNorm_Forward_CUDA", ([&] {
@@ -286,7 +286,7 @@ at::Tensor BatchNorm_Forward_CUDA(
     BatchNorm_Forward_kernel<scalar_t><<<blocks, threads, 0, stream>>>(
         output, input, ex, std, gamma, beta);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "BatchNorm_Forward_CUDA failed");
   return output_;
 }
 
@@ -298,7 +298,7 @@ at::Tensor BatchNorm_Forward_Inp_CUDA(
     const at::Tensor beta_,
     float eps) {
   auto std_ = (exs_ - ex_ * ex_ + eps).sqrt();
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   dim3 blocks(input_.size(1));
   dim3 threads(getNumThreads(input_.size(2)));
   AT_DISPATCH_FLOATING_TYPES(input_.scalar_type(), "BatchNorm_Forward_CUDA", ([&] {
@@ -312,7 +312,7 @@ at::Tensor BatchNorm_Forward_Inp_CUDA(
     BatchNorm_Forward_Inp_kernel<scalar_t><<<blocks, threads, 0, stream>>>(
         input, ex, std, gamma, beta);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "BatchNorm_Forward_Inp_CUDA failed");
   return input_;
 }
 
@@ -333,7 +333,7 @@ std::vector<at::Tensor> BatchNorm_Inp_Backward_CUDA(
   auto gradEx_ = at::zeros_like(ex_);
   auto gradExs_ = at::zeros_like(std_);
   /* cuda utils*/
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   dim3 blocks(output_.size(1));
   dim3 threads(getNumThreads(output_.size(2)));
   AT_DISPATCH_FLOATING_TYPES(output_.scalar_type(), "BatchNorm_Inp_Backward_CUDA", ([&] {
@@ -355,7 +355,7 @@ std::vector<at::Tensor> BatchNorm_Inp_Backward_CUDA(
       gradoutput, output, gradinput, gradgamma, gradbeta, ex, std, 
       gamma, beta, gradEx, gradExs);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "BatchNorm_Inp_Backward_CUDA failed");
   return {gradinput_, gradEx_, gradExs_, gradgamma_, gradbeta_};
 }
 
@@ -376,7 +376,7 @@ std::vector<at::Tensor> BatchNorm_Backward_CUDA(
   auto gradEx_ = at::zeros_like(ex_);
   auto gradExs_ = at::zeros_like(std_);
   /* cuda utils*/
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   dim3 blocks(input_.size(1));
   dim3 threads(getNumThreads(input_.size(2)));
   AT_DISPATCH_FLOATING_TYPES(input_.scalar_type(), "BatchNorm_Inp_Backward_CUDA", ([&] {
@@ -398,7 +398,7 @@ std::vector<at::Tensor> BatchNorm_Backward_CUDA(
       gradoutput, input, gradinput, gradgamma, gradbeta, ex, std, 
       gamma, beta, gradEx, gradExs);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "BatchNorm_Backward_CUDA failed");
   return {gradinput_, gradEx_, gradExs_, gradgamma_, gradbeta_};
 }
 
@@ -408,7 +408,7 @@ std::vector<at::Tensor> Expectation_Forward_CUDA(
   auto ex_ = torch::zeros({input_.size(1)}, input_.options());
   auto exs_ = torch::zeros({input_.size(1)}, input_.options());
   /* cuda utils*/
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   dim3 blocks(input_.size(1));
   dim3 threads(getNumThreads(input_.size(2)));
   AT_DISPATCH_FLOATING_TYPES(input_.scalar_type(), "SumSquare_forward_CUDA", ([&] {
@@ -421,7 +421,7 @@ std::vector<at::Tensor> Expectation_Forward_CUDA(
     Expectation_Forward_kernel<scalar_t>
       <<<blocks, threads, 0, stream>>>(input, ex, exs, norm);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "Expectation_Forward_CUDA failed");
   return {ex_, exs_};
 }
 
@@ -432,7 +432,7 @@ at::Tensor Expectation_Backward_CUDA(
   /* outputs */
   at::Tensor gradInput_ = at::zeros_like(input_);
   /* cuda utils*/
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   dim3 blocks(input_.size(1));
   dim3 threads(getNumThreads(input_.size(2)));
   AT_DISPATCH_FLOATING_TYPES(input_.scalar_type(), "SumSquare_Backward_CUDA", ([&] {
@@ -446,7 +446,7 @@ at::Tensor Expectation_Backward_CUDA(
     Expectation_Backward_kernel<scalar_t>
       <<<blocks, threads, 0, stream>>>(gradInput, input, gradEx, gradExs, norm);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "Expectation_Backward_CUDA failed");
   return gradInput_;
 }
 
@@ -464,7 +464,7 @@ at::Tensor Expectation_Inp_Backward_CUDA(
   //auto gradInput_ = at::zeros_like(output_);
   auto std_ = (exs_ - ex_ * ex_ + eps).sqrt();
   /* cuda utils*/
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   dim3 blocks(output_.size(1));
   dim3 threads(getNumThreads(output_.size(2)));
   AT_DISPATCH_FLOATING_TYPES(output_.scalar_type(), "SumSquare_Backward_CUDA", ([&] {
@@ -483,6 +483,6 @@ at::Tensor Expectation_Inp_Backward_CUDA(
       <<<blocks, threads, 0, stream>>>(gradInput, input, gradEx, gradExs,
           ex, std, gamma, beta, norm);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "Expectation_Inp_Backward_CUDA failed");
   return gradInput_;
 }

@@ -386,11 +386,11 @@ at::Tensor ROIAlign_Forward_CPU(
   double spatial_scale,
   int64_t sampling_ratio) {
 
-  AT_ASSERT(input.is_contiguous());
-  AT_ASSERT(bottom_rois.is_contiguous());
-  AT_ASSERT(input.ndimension() == 4);
-  AT_ASSERT(bottom_rois.ndimension() == 2);
-  AT_ASSERT(bottom_rois.size(1) == 5);
+  TORCH_CHECK(input.is_contiguous(), "input must be contiguous");
+  TORCH_CHECK(bottom_rois.is_contiguous(), "bottom_rois must be contiguous");
+  TORCH_CHECK(input.ndimension() == 4, "input must be 4-dimensional");
+  TORCH_CHECK(bottom_rois.ndimension() == 2, "bottom_rois must be 2-dimensional");
+  TORCH_CHECK(bottom_rois.size(1) == 5, "bottom_rois must have 5 columns");
 
   // ROIs is the set of region proposals to process. It is a 2D at::Tensor where the first
   // dim is the # of proposals, and the second dim is the proposal itself in the form
@@ -402,13 +402,13 @@ at::Tensor ROIAlign_Forward_CPU(
   auto height = input.size(2);
   auto width = input.size(3);
 
-  AT_ASSERT(roi_cols == 4 || roi_cols == 5);
+  TORCH_CHECK(roi_cols == 4 || roi_cols == 5, "roi_cols must be 4 or 5");
 
   // Output at::Tensor is (num_rois, C, pooled_height, pooled_width)
   auto output = torch::zeros({num_rois, channels, pooled_height, pooled_width}, input.options());
 
-  AT_ASSERT(input.is_contiguous());
-  AT_ASSERT(bottom_rois.is_contiguous());
+  TORCH_CHECK(input.is_contiguous(), "input must be contiguous");
+  TORCH_CHECK(bottom_rois.is_contiguous(), "bottom_rois must be contiguous");
 
   AT_DISPATCH_FLOATING_TYPES(input.scalar_type(), "ROIAlign_Forward_CPU", ([&] {
     ROIAlignForwardCompute<scalar_t>(
@@ -442,19 +442,19 @@ at::Tensor ROIAlign_Backward_CPU(
   double spatial_scale,
   int64_t sampling_ratio)
 {
-  AT_ASSERT(bottom_rois.is_contiguous());
-  AT_ASSERT(bottom_rois.ndimension() == 2);
-  AT_ASSERT(bottom_rois.size(1) == 5);
+  TORCH_CHECK(bottom_rois.is_contiguous(), "bottom_rois must be contiguous");
+  TORCH_CHECK(bottom_rois.ndimension() == 2, "bottom_rois must be 2-dimensional");
+  TORCH_CHECK(bottom_rois.size(1) == 5, "bottom_rois must have 5 columns");
 
   auto num_rois = bottom_rois.size(0);
   auto roi_cols = bottom_rois.size(1);
 
-  AT_ASSERT(roi_cols == 4 || roi_cols == 5);
+  TORCH_CHECK(roi_cols == 4 || roi_cols == 5, "roi_cols must be 4 or 5");
 
   // Output at::Tensor is (num_rois, C, pooled_height, pooled_width)
   auto grad_in = torch::zeros({b_size, channels, height, width}, bottom_rois.options());
 
-  AT_ASSERT(bottom_rois.is_contiguous());
+  TORCH_CHECK(bottom_rois.is_contiguous(), "bottom_rois must be contiguous");
 
   AT_DISPATCH_FLOATING_TYPES(bottom_rois.scalar_type(), "ROIAlign_Backward_CPU", ([&] {
     ROIAlignBackwardCompute<scalar_t>(

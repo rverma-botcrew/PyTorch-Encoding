@@ -356,11 +356,11 @@ at::Tensor ROIAlign_Forward_CUDA(
     double spatial_scale,
     int64_t sampling_ratio) {
 
-  AT_ASSERT(input.is_contiguous());
-  AT_ASSERT(rois.is_contiguous());
-  AT_ASSERT(input.ndimension() == 4);
-  AT_ASSERT(rois.ndimension() == 2);
-  AT_ASSERT(rois.size(1) == 5);
+  TORCH_CHECK(input.is_contiguous(), "input must be contiguous");
+  TORCH_CHECK(rois.is_contiguous(), "rois must be contiguous");
+  TORCH_CHECK(input.ndimension() == 4, "input must be 4-dimensional");
+  TORCH_CHECK(rois.ndimension() == 2, "rois must be 2-dimensional");
+  TORCH_CHECK(rois.size(1) == 5, "rois must have 5 columns");
 
   auto proposals = rois.size(0);
   auto channels = input.size(1);
@@ -377,7 +377,7 @@ at::Tensor ROIAlign_Forward_CUDA(
       <<<ROI_GET_BLOCKS(count),
          ROI_CUDA_NUM_THREADS,
          0,
-         at::cuda::getCurrentCUDAStream()>>>(
+         at::cuda::getCurrentCUDAStream().stream()>>>(
           count,
           input.data_ptr<scalar_t>(),
           static_cast<scalar_t>(spatial_scale),
@@ -390,7 +390,7 @@ at::Tensor ROIAlign_Forward_CUDA(
           rois.data_ptr<scalar_t>(),
           output.data_ptr<scalar_t>());
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "ROIAlign_Forward_CUDA failed");
   return output;
 }
 
@@ -406,12 +406,12 @@ at::Tensor ROIAlign_Backward_CUDA(
     double spatial_scale,
     int64_t sampling_ratio) {
 
-  AT_ASSERT(rois.is_contiguous());
-  AT_ASSERT(rois.ndimension() == 2);
-  AT_ASSERT(rois.size(1) == 5);
+  TORCH_CHECK(rois.is_contiguous(), "rois must be contiguous");
+  TORCH_CHECK(rois.ndimension() == 2, "rois must be 2-dimensional");
+  TORCH_CHECK(rois.size(1) == 5, "rois must have 5 columns");
 
   auto roi_cols = rois.size(1);
-  AT_ASSERT(roi_cols == 4 || roi_cols == 5);
+  TORCH_CHECK(roi_cols == 4 || roi_cols == 5, "roi_cols must be 4 or 5");
 
   // Output Tensor is (num_rois, C, pooled_height, pooled_width)
   // gradient wrt input features
@@ -424,7 +424,7 @@ at::Tensor ROIAlign_Backward_CUDA(
       <<<ROI_GET_BLOCKS(count),
          ROI_CUDA_NUM_THREADS,
          0,
-         at::cuda::getCurrentCUDAStream()>>>(
+         at::cuda::getCurrentCUDAStream().stream()>>>(
           count,
           grad_output.data_ptr<scalar_t>(),
           num_rois,
@@ -439,6 +439,6 @@ at::Tensor ROIAlign_Backward_CUDA(
           rois.data_ptr<scalar_t>());
   }));
 
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "ROIAlign_Backward_CUDA failed");
   return grad_in;
 }

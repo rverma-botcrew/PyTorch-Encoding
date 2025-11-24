@@ -25,33 +25,30 @@ std::vector<at::Tensor> Non_Max_Suppression_CPU(
     const at::Tensor& input,
     const at::Tensor& scores,
     double thresh) {
-  AT_ASSERT(input.ndimension() == 3);
-  AT_ASSERT(scores.ndimension() == 2);
-  AT_ASSERT(input.size(0) == scores.size(0));
-  AT_ASSERT(input.size(1) == scores.size(1));
-  AT_ASSERT(input.size(2) == 4);
-  AT_ASSERT(input.is_contiguous());
-  AT_ASSERT(scores.is_contiguous());
-  AT_ASSERT(input.type().scalarType() == at::kFloat || input.type().scalarType() == at::kDouble);
-  AT_ASSERT(scores.type().scalarType() == at::kFloat || scores.type().scalarType() == at::kDouble);
-  AT_ASSERT(input.is_contiguous());
-  AT_ASSERT(scores.is_contiguous());
-
- 
+  TORCH_CHECK(input.ndimension() == 3, "input must be 3-dimensional");
+  TORCH_CHECK(scores.ndimension() == 2, "scores must be 2-dimensional");
+  TORCH_CHECK(input.size(0) == scores.size(0), "input and scores must have same batch size");
+  TORCH_CHECK(input.size(1) == scores.size(1), "input and scores must have same number of boxes");
+  TORCH_CHECK(input.size(2) == 4, "input must have 4 coordinates");
+  TORCH_CHECK(input.is_contiguous(), "input must be contiguous");
+  TORCH_CHECK(scores.is_contiguous(), "scores must be contiguous");
+  TORCH_CHECK(input.scalar_type() == at::kFloat || input.scalar_type() == at::kDouble, "input must be float or double");
+  TORCH_CHECK(scores.scalar_type() == at::kFloat || scores.scalar_type() == at::kDouble, "scores must be float or double");
+  
   at::Tensor sorted_inds = std::get<1>(scores.sort(-1, true));
   //at::Tensor rawIdx = std::get<1>(scores.sort(-1, true));
   
   auto num_boxes = input.size(1);
   auto batch_size = input.size(0);
-  auto mask = torch::zeros({batch_size, num_boxes}, input.type().toScalarType(at::kByte));
+  auto mask = torch::zeros({batch_size, num_boxes}, input.options().dtype(at::kByte));
   //auto mask = input.type().toScalarType(at::kByte).tensor({batch_size, num_boxes});
   mask.fill_(1);
-  auto *rawMask = mask.data<unsigned char>();
-  auto *rawIdx = sorted_inds.data<int64_t>();
+  auto *rawMask = mask.data_ptr<unsigned char>();
+  auto *rawIdx = sorted_inds.data_ptr<int64_t>();
 
-  if (input.type().scalarType() == at::kFloat)
+  if (input.scalar_type() == at::kFloat)
   {
-    auto *rawInput = input.data<float>();
+    auto *rawInput = input.data_ptr<float>();
 
     for(int batch=0; batch<batch_size; ++batch)
     {
@@ -74,7 +71,7 @@ std::vector<at::Tensor> Non_Max_Suppression_CPU(
   }
   else
   {
-    auto *rawInput = input.data<double>();
+    auto *rawInput = input.data_ptr<double>();
     for(int batch=0; batch<batch_size; ++batch)
     {
       int pos=batch*num_boxes;

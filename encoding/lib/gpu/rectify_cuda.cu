@@ -185,7 +185,7 @@ void conv_rectify_cuda_tempalte(
         //using accscalar_t = acc_type<scalar_t, true>;
         scalar_t *output_data = output.data_ptr<scalar_t>();
         conv_rectify_cuda_frame<scalar_t, scalar_t>
-            <<<num_blocks, num_threads, 0, at::cuda::getCurrentCUDAStream()>>>(
+            <<<num_blocks, num_threads, 0, at::cuda::getCurrentCUDAStream().stream()>>>(
             count,
                 nbatch,
                 nInputPlane,

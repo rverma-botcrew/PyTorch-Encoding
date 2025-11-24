@@ -167,7 +167,7 @@ at::Tensor Aggregate_Forward_CUDA(
     const at::Tensor C_) {
   /* Device tensors */
   auto E_ = torch::zeros({A_.size(0), C_.size(0), C_.size(1)}, A_.options());
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   // B, K, D
   dim3 blocks(C_.size(1), C_.size(0), X_.size(0));
   dim3 threads(getNumThreads(X_.size(1)));
@@ -181,7 +181,7 @@ at::Tensor Aggregate_Forward_CUDA(
     Aggregate_Forward_kernel<scalar_t, scalar_t>
       <<<blocks, threads, 0, stream>>>(E, A, X, C);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "Aggregate_Forward_CUDA failed");
   return E_;
 }
 
@@ -193,7 +193,7 @@ std::vector<at::Tensor> Aggregate_Backward_CUDA(
   auto gradA_ = at::zeros_like(A_);
   auto gradX_ = at::bmm(A_, GE_);
   auto gradC_ = (-GE_ * A_.sum(1).unsqueeze(2)).sum(0);
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   // B, K, D
   dim3 blocks(C_.size(0), X_.size(1), X_.size(0));
   dim3 threads(getNumThreads(C_.size(1)));
@@ -207,7 +207,7 @@ std::vector<at::Tensor> Aggregate_Backward_CUDA(
     Aggregate_Backward_kernel<scalar_t, scalar_t>
       <<<blocks, threads, 0, stream>>> (GA, GE, A, X, C);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "Aggregate_Backward_CUDA failed");
   return {gradA_, gradX_, gradC_};
 }
 
@@ -216,7 +216,7 @@ at::Tensor ScaledL2_Forward_CUDA(
     const at::Tensor C_,
     const at::Tensor S_) {
   auto SL_ = torch::zeros({X_.size(0), X_.size(1), C_.size(0)}, X_.options());
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   dim3 blocks(C_.size(0), X_.size(1), X_.size(0));
   dim3 threads(getNumThreads(C_.size(1)));
 
@@ -230,7 +230,7 @@ at::Tensor ScaledL2_Forward_CUDA(
     ScaledL2_Forward_kernel<scalar_t, scalar_t>
       <<<blocks, threads, 0, stream>>> (SL, X, C, S);
   }));
-  AT_ASSERT(cudaGetLastError() == cudaSuccess);
+  TORCH_CHECK(cudaGetLastError() == cudaSuccess, "ScaledL2_Forward_CUDA failed");
   return SL_;
 }
 
@@ -243,7 +243,7 @@ std::vector<at::Tensor> ScaledL2_Backward_CUDA(
   auto GX_ = at::zeros_like(X_);
   auto GC_ = at::zeros_like(C_);
   /* kernel function */
-  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream().stream();
   dim3 blocks1(X_.size(2), X_.size(1), X_.size(0));
   dim3 threads1(getNumThreads(C_.size(0)));
   dim3 blocks2(C_.size(1), C_.size(0));
@@ -259,10 +259,10 @@ std::vector<at::Tensor> ScaledL2_Backward_CUDA(
     DeviceTensor<scalar_t, 1> S = devicetensor<scalar_t, 1>(S_);
     ScaledL2_GradX_kernel<scalar_t, scalar_t>
       <<<blocks1, threads1, 0, stream>>> (GSL, GX, X, C, S);
-    AT_ASSERT(cudaGetLastError() == cudaSuccess);
+    TORCH_CHECK(cudaGetLastError() == cudaSuccess, "ScaledL2_GradX_kernel failed");
     ScaledL2_GradC_kernel<scalar_t, scalar_t>
       <<<blocks2, threads2, 0, stream>>> (GSL, GC, X, C, S);
-    AT_ASSERT(cudaGetLastError() == cudaSuccess);
+    TORCH_CHECK(cudaGetLastError() == cudaSuccess, "ScaledL2_GradC_kernel failed");
   }));
   return {GX_, GC_, GS_};
 }

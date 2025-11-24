@@ -346,23 +346,23 @@ std::vector<at::Tensor> box_encoder(const int N_img,
                                     const at::Tensor& dbox,
                                     float criteria) {
   // Check everything is on the device
-  AT_ASSERTM(bbox_input.is_cuda(), "bboxes must be a CUDA tensor");
-  AT_ASSERTM(bbox_offsets.is_cuda(), "bbox offsets must be a CUDA tensor");
-  AT_ASSERTM(labels_input.is_cuda(), "labels must be a CUDA tensor");
-  AT_ASSERTM(dbox.is_cuda(), "dboxes must be a CUDA tensor");
+  TORCH_CHECK(bbox_input.is_cuda(), "bboxes must be a CUDA tensor");
+  TORCH_CHECK(bbox_offsets.is_cuda(), "bbox offsets must be a CUDA tensor");
+  TORCH_CHECK(labels_input.is_cuda(), "labels must be a CUDA tensor");
+  TORCH_CHECK(dbox.is_cuda(), "dboxes must be a CUDA tensor");
 
   // Check at least offsets, bboxes and labels are consistent
   // Note: offsets is N+1 vs. N for labels
-  AT_ASSERTM(N_img + 1 == bbox_offsets.numel(), "must have N_img+1 offsets");
+  TORCH_CHECK(N_img + 1 == bbox_offsets.numel(), "must have N_img+1 offsets");
 
 
   auto num_bbox_total = bbox_offsets[bbox_offsets.numel()-1].item<int>();
 #ifdef DEBUG
   printf("%d : bboxes: %d\n", (int)bbox_offsets.numel(), num_bbox_total);
 #endif
-  AT_ASSERTM(num_bbox_total <= 2048, "total num bboxes must be <= 2048");
+  TORCH_CHECK(num_bbox_total <= 2048, "total num bboxes must be <= 2048");
 
-  AT_ASSERTM(bbox_input.size(0) == labels_input.size(0), "bbox and labels must have same leading dimension");
+  TORCH_CHECK(bbox_input.size(0) == labels_input.size(0), "bbox and labels must have same leading dimension");
 
   const int N = bbox_input.size(0);
   const int M = dbox.size(0);
