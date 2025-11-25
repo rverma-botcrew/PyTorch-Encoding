@@ -70,13 +70,33 @@ def get_model_file(name, root=os.path.join('~', '.encoding', 'models')):
         Path to the requested pretrained model file.
     """
     if name not in _model_sha1:
-        from torchvision.models.resnet import model_urls
-        if name not in model_urls:
-            raise ValueError('Pretrained model for {name} is not available.'.format(name=name))
+        # Try to get model URLs from torchvision
+        try:
+            # For torchvision < 0.13, use model_urls dict
+            from torchvision.models.resnet import model_urls
+            if name not in model_urls:
+                raise ValueError('Pretrained model for {name} is not available.'.format(name=name))
+            url = model_urls[name]
+        except (ImportError, AttributeError):
+            # For torchvision >= 0.13, use weights enum
+            try:
+                import torchvision.models as models
+                # Map model names to weights
+                weights_map = {
+                    'resnet18': models.ResNet18_Weights.IMAGENET1K_V1,
+                    'resnet34': models.ResNet34_Weights.IMAGENET1K_V1,
+                    'resnet50': models.ResNet50_Weights.IMAGENET1K_V1,
+                    'resnet101': models.ResNet101_Weights.IMAGENET1K_V1,
+                    'resnet152': models.ResNet152_Weights.IMAGENET1K_V1,
+                }
+                if name not in weights_map:
+                    raise ValueError('Pretrained model for {name} is not available.'.format(name=name))
+                url = weights_map[name].url
+            except Exception as e:
+                raise ValueError('Pretrained model for {name} is not available. Error: {e}'.format(name=name, e=e))
+        
         root = os.path.expanduser(root)
-        return download(model_urls[name],
-                        path=root,
-                        overwrite=True)
+        return download(url, path=root, overwrite=True)
     file_name = '{name}-{short_hash}'.format(name=name, short_hash=short_hash(name))
     root = os.path.expanduser(root)
     if not os.path.exists(root):

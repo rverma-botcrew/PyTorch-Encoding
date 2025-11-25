@@ -221,8 +221,20 @@ class Trainer():
         # Fast test during the training
         def eval_batch(model, image, target):
             outputs = model(image)
-            outputs = gather(outputs, 0, dim=0)
-            pred = outputs[0]
+            # DataParallelModel returns a list of tuples, one tuple per GPU
+            # Each tuple is (pred, se_pred, [auxout])
+            # We need to gather only the predictions (first element of each tuple)
+            if isinstance(outputs, (list, tuple)) and len(outputs) > 0:
+                if isinstance(outputs[0], (list, tuple)):
+                    # outputs is a list of tuples from multiple GPUs
+                    # Extract first element (prediction) from each GPU's output
+                    preds = [output[0] for output in outputs]
+                    pred = gather(preds, 0, dim=0)
+                else:
+                    # Single GPU or already gathered - outputs is a tuple
+                    pred = outputs[0]
+            else:
+                pred = outputs
             target = target.cuda()
             correct, labeled = utils.batch_pix_accuracy(pred.data, target)
             inter, union = utils.batch_intersection_union(pred.data, target, self.nclass)

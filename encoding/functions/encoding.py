@@ -61,16 +61,16 @@ def aggregate(A, X, C):
         >>> func = encoding.aggregate()
         >>> E = func(A, X, C)
     """
-    if torch.onnx.is_in_onnx_export():
-        # Pure PyTorch implementation for ONNX export
-        # Term 1: \sum_i a_{ik} * x_i  -> (B, K, D)
-        X_aggr = torch.matmul(A.transpose(1, 2), X)
-        # Term 2: (\sum_i a_{ik}) * c_k -> (B, K, D)
-        A_sum = A.sum(1).unsqueeze(2)
-        C_expanded = C.unsqueeze(0)
-        return X_aggr - A_sum * C_expanded
-
-    return _aggregate.apply(A, X, C)
+    if A.is_cuda and not torch.onnx.is_in_onnx_export():
+        return _aggregate.apply(A, X, C)
+    
+    # Pure PyTorch implementation for CPU and ONNX export
+    # Term 1: \sum_i a_{ik} * x_i  -> (B, K, D)
+    X_aggr = torch.matmul(A.transpose(1, 2), X)
+    # Term 2: (\sum_i a_{ik}) * c_k -> (B, K, D)
+    A_sum = A.sum(1).unsqueeze(2)
+    C_expanded = C.unsqueeze(0)
+    return X_aggr - A_sum * C_expanded
 
 class _scaled_l2(Function):
     @staticmethod
@@ -104,21 +104,21 @@ def scaled_l2(X, C, S):
           :math:`K` is number is codewords, :math:`D` is feature dimensions.)
         - Output: :math:`E\in\mathcal{R}^{B\times N\times K}`
     """
-    if torch.onnx.is_in_onnx_export():
-        # Pure PyTorch implementation for ONNX export
-        # Expand dimensions for broadcasting
-        # X: (B, N, D) -> (B, N, 1, D)
-        # C: (K, D)    -> (1, 1, K, D)
-        # This computes ||x_i - c_k||^2 = ||x_i||^2 + ||c_k||^2 - 2<x_i, c_k>
-        # Optimized for memory:
-        X_sq = X.pow(2).sum(2, keepdim=True)     # (B, N, 1)
-        C_sq = C.pow(2).sum(1).unsqueeze(0)      # (1, K)
-        XC = torch.matmul(X, C.t())              # (B, N, K)
+    if X.is_cuda and not torch.onnx.is_in_onnx_export():
+        return _scaled_l2.apply(X, C, S)
 
-        dist = X_sq + C_sq - 2 * XC              # (B, N, K)
-        return dist * S.view(1, 1, -1)
+    # Pure PyTorch implementation for CPU and ONNX export
+    # Expand dimensions for broadcasting
+    # X: (B, N, D) -> (B, N, 1, D)
+    # C: (K, D)    -> (1, 1, K, D)
+    # This computes ||x_i - c_k||^2 = ||x_i||^2 + ||c_k||^2 - 2<x_i, c_k>
+    # Optimized for memory:
+    X_sq = X.pow(2).sum(2, keepdim=True)     # (B, N, 1)
+    C_sq = C.pow(2).sum(1).unsqueeze(0)      # (1, K)
+    XC = torch.matmul(X, C.t())              # (B, N, K)
 
-    return _scaled_l2.apply(X, C, S)
+    dist = X_sq + C_sq - 2 * XC              # (B, N, K)
+    return dist * S.view(1, 1, -1)
 
 # Experimental
 def pairwise_cosine(X, C, normalize=False):

@@ -64,6 +64,15 @@ class SegmentationLosses(nn.CrossEntropyLoss):
         self.bceloss = nn.BCELoss(weight) 
 
     def forward(self, *inputs):
+        # Handle both direct call and DataParallelCriterion call
+        # DataParallelCriterion passes (model_outputs_tuple, target)
+        # Direct call passes pred1, pred2, ..., target as separate args
+        if len(inputs) == 2 and isinstance(inputs[0], (tuple, list)):
+            # DataParallelCriterion format: ((pred1, se_pred, ...), target)
+            preds = inputs[0]
+            target = inputs[1]
+            inputs = (*preds, target)
+        
         if not self.se_loss and not self.aux:
             return super(SegmentationLosses, self).forward(*inputs)
         elif not self.se_loss:
