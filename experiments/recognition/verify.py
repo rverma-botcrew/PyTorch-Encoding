@@ -93,14 +93,14 @@ def main():
     if args.verify:
         if os.path.isfile(args.verify):
             print("=> loading checkpoint '{}'".format(args.verify))
-            model.module.load_state_dict(torch.load(args.verify))
+            model.module.load_state_dict(torch.load(args.verify, weights_only=False))
         else:
             raise RuntimeError ("=> no verify checkpoint found at '{}'".\
                 format(args.verify))
     elif args.resume is not None:
         if os.path.isfile(args.resume):
             print("=> loading checkpoint '{}'".format(args.resume))
-            checkpoint = torch.load(args.resume)
+            checkpoint = torch.load(args.resume, weights_only=False)
             model.module.load_state_dict(checkpoint['state_dict'])
         else:
             raise RuntimeError ("=> no resume checkpoint found at '{}'".\

@@ -128,9 +128,9 @@ def test(args):
     # resuming checkpoint
     if args.verify is not None and os.path.isfile(args.verify):
         print("=> loading checkpoint '{}'".format(args.verify))
-        model.load_state_dict(torch.load(args.verify))
+        model.load_state_dict(torch.load(args.verify, weights_only=False))
     elif args.resume is not None and os.path.isfile(args.resume):
-        checkpoint = torch.load(args.resume)
+        checkpoint = torch.load(args.resume, weights_only=False)
         # strict=False, so that it is compatible with old pytorch saved models
         model.load_state_dict(checkpoint['state_dict'])
         print("=> loaded checkpoint '{}' (epoch {})".format(args.resume, checkpoint['epoch']))

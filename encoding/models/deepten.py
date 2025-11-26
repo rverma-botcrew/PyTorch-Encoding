@@ -74,7 +74,7 @@ def get_deepten(dataset='pascal_voc', backbone='resnet50', pretrained=False,
     if pretrained:
         from .model_store import get_model_file
         model.load_state_dict(torch.load(
-            get_model_file('deepten_%s_%s'%(backbone, acronyms[dataset]), root=root)))
+            get_model_file('deepten_%s_%s'%(backbone, acronyms[dataset]), root=root), weights_only=False))
     return model
 
 def get_deepten_resnet50_minc(pretrained=False, root='~/.encoding/models', **kwargs):

@@ -93,7 +93,7 @@ def get_upernet(dataset='pascal_voc', backbone='resnet50s', pretrained=False,
     if pretrained:
         from ..model_store import get_model_file
         model.load_state_dict(torch.load(
-            get_model_file('upernet_%s_%s'%(backbone, acronyms[dataset]), root=root)))
+            get_model_file('upernet_%s_%s'%(backbone, acronyms[dataset]), root=root), weights_only=False))
     return model
 
 

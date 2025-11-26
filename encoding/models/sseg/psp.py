@@ -58,7 +58,7 @@ def get_psp(dataset='pascal_voc', backbone='resnet50s', pretrained=False,
     if pretrained:
         from ..model_store import get_model_file
         model.load_state_dict(torch.load(
-            get_model_file('psp_%s_%s'%(backbone, acronyms[dataset]), root=root)))
+            get_model_file('psp_%s_%s'%(backbone, acronyms[dataset]), root=root), weights_only=False))
     return model
 
 def get_psp_resnet50_ade(pretrained=False, root='~/.encoding/models', **kwargs):

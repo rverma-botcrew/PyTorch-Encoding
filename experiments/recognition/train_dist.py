@@ -223,7 +223,7 @@ def main_worker(gpu, ngpus_per_node, args):
         if os.path.isfile(args.resume):
             if args.gpu == 0:
                 print("=> loading checkpoint '{}'".format(args.resume))
-            checkpoint = torch.load(args.resume)
+            checkpoint = torch.load(args.resume, weights_only=False)
             args.start_epoch = checkpoint['epoch'] + 1 if args.start_epoch == 0 else args.start_epoch
             best_pred = checkpoint['best_pred']
             acclist_train = checkpoint['acclist_train']
